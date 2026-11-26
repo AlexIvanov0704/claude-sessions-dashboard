@@ -1,0 +1,14 @@
+{
+  "name": "claude-sessions-dashboard",
+  "owner": { "name": "Alexander Ivanov" },
+  "metadata": { "description": "Claude Code sessions dashboard plugin" },
+  "plugins": [
+    {
+      "name": "sessions-dashboard",
+      "source": "./plugins/sessions-dashboard",
+      "description": "Local dashboard for your Claude Code sessions with AI descriptions, comments, reminders and a CLI for Claude. RU/EN UI, configurable features.",
+      "version": "1.0.1",
+      "category": "productivity"
+    }
+  ]
+}

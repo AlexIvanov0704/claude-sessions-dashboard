@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Sessions</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --text: #1a1d23; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #d97757; --accent-soft: #fbeee8; --warn: #b45309; --warn-soft: #fff6e0;
+  --danger: #b91c1c; --danger-soft: #fdecec; --hover: #f1f3f6; --chip-text: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171b; --panel: #1d2026; --text: #e7e9ee; --muted: #9098a5; --line: #2d3139;
+    --accent: #e08a6c; --accent-soft: #3a2821; --warn: #f0b458; --warn-soft: #3a2f1a;
+    --danger: #f08080; --danger-soft: #3b2224; --hover: #252930;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 20px 24px 60px; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+h2 { font-size: 14px; margin: 0 0 10px; font-weight: 650; }
+.muted { color: var(--muted); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+input[type=text], input[type=search], input[type=date], input[type=number], select, textarea {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px;
+}
+input[type=search] { width: 280px; }
+textarea { width: 100%; resize: vertical; }
+button {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap;
+}
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { filter: brightness(1.05); }
+button.icon { padding: 3px 7px; }
+button.link { border: none; background: none; color: var(--muted); padding: 0 4px; }
+label.check { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); }
+
+/* today */
+#today { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+#today .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 8px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; }
+.card.overdue { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.card .title { font-weight: 600; }
+.card .task { white-space: pre-wrap; }
+.card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.card .row .spacer { flex: 1; }
+
+/* table */
+.tablewrap { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; background: var(--panel); position: sticky; top: 0; z-index: 1; user-select: none; }
+th.sortable { cursor: pointer; }
+th.sortable:hover { color: var(--text); }
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--hover); }
+tr.hl-today { background: var(--warn-soft); }
+tr.hl-overdue { background: var(--danger-soft); }
+tr.archived { opacity: .55; }
+td.name { min-width: 200px; max-width: 290px; }
+td.desc { min-width: 240px; max-width: 360px; }
+th:last-child, td:last-child { position: sticky; right: 0; background: var(--panel); box-shadow: -8px 0 8px -8px rgba(0,0,0,.15); }
+th:last-child { z-index: 2; }
+tbody tr:hover td:last-child { background: var(--hover); }
+tr.hl-today td:last-child { background: var(--warn-soft); }
+tr.hl-overdue td:last-child { background: var(--danger-soft); }
+td.nowrap { white-space: nowrap; }
+.name-text { font-weight: 600; cursor: text; border-radius: 4px; padding: 1px 3px; margin: -1px -3px; }
+.name-text:hover, .desc-text:hover { background: var(--hover); outline: 1px dashed var(--line); }
+.desc-text { cursor: text; white-space: pre-wrap; color: var(--muted); border-radius: 4px; padding: 1px 3px; margin: -1px -3px;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.desc-text.expanded { -webkit-line-clamp: unset; }
+.edited { font-size: 10px; color: var(--accent); margin-left: 4px; }
+.inline-input { width: 100%; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; margin-top: 3px; margin-right: 4px; }
+.badge.today { background: var(--warn); color: #fff; }
+.badge.overdue { background: var(--danger); color: #fff; }
+.badge.future { background: var(--accent-soft); color: var(--accent); }
+.id { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: var(--muted); cursor: pointer; }
+.id:hover { color: var(--text); }
+.folder { font-weight: 500; }
+.sub { font-size: 11px; color: var(--muted); }
+select.cat { border-radius: 12px; padding: 2px 6px; font-size: 12px; max-width: 150px; }
+select.cat.set { color: var(--chip-text); border-color: transparent; font-weight: 600; }
+.actions { display: flex; gap: 4px; }
+
+/* modal */
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 10; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(480px, 92vw); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.modal .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.modal .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.modal ul { list-style: none; padding: 0; margin: 12px 0 0; border-top: 1px solid var(--line); }
+.modal li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.modal li .grow { flex: 1; min-width: 0; }
+.done-text { text-decoration: line-through; color: var(--muted); }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 8px; z-index: 20; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+td.star, th.star { width: 34px; padding-right: 0; text-align: center; }
+.star-box { appearance: none; -webkit-appearance: none; margin: 0; width: 20px; height: 20px; cursor: pointer; font-size: 17px; line-height: 20px; }
+.star-box::before { content: "☆"; color: var(--muted); }
+.star-box:checked::before { content: "★"; color: #f5a524; }
+.star-box:hover::before { color: #f5a524; }
+tr.starred td.star { box-shadow: inset 3px 0 0 #f5a524; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 10px; cursor: pointer; user-select: none; }
+.toggle input { margin: 0; }
+.toggle.on { border-color: #f5a524; background: color-mix(in srgb, #f5a524 14%, var(--panel)); font-weight: 600; }
+.ai-tag { font-size: 10px; color: var(--accent); }
+#sum-status { font-size: 12px; }
+tr.comment-row td { position: static; box-shadow: none; background: var(--bg); padding: 8px 14px 12px 48px; }
+.comment-wrap { position: sticky; left: 48px; width: min(900px, calc(100vw - 130px)); }
+tr.comment-row:hover { background: none; }
+.comment-box { width: 100%; min-height: 110px; font-size: 13px; line-height: 1.5; }
+.comment-meta { display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 4px; }
+button.has-comment { border-color: var(--accent); background: var(--accent-soft); }
+button.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.peer { display: inline-block; margin-top: 2px; font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); background: var(--hover); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; cursor: copy; }
+.peer:hover { border-color: #16a34a; }
+.peer .dot { color: #16a34a; }
+.peer .dot.busy { color: #f5a524; }
+.comment-peek { font-size: 11px; color: var(--muted); cursor: pointer; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.comment-peek:hover { color: var(--text); }
+table.no-cat .col-cat { display: none; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; padding: 3px 9px; color: var(--muted); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.modal.wide { width: min(620px, 94vw); max-height: 80vh; overflow-y: auto; }
+.modal fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 10px; margin: 0 0 12px; }
+.modal legend { font-weight: 650; padding: 0 4px; }
+.modal label.check { color: var(--text); padding: 3px 0; display: flex; }
+.modal .hint { font-size: 11px; color: var(--muted); }
+.modal .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Claude Sessions</h1>
+    <span class="muted" id="count"></span>
+    <span style="flex:1"></span>
+    <span class="seg" id="lang-seg"><button data-lang="ru">RU</button><button data-lang="en">EN</button></span>
+    <button id="btn-settings" data-i18n="settings"></button>
+  </header>
+
+  <section id="today" hidden>
+    <h2 id="today-title"></h2>
+    <div class="cards" id="today-cards"></div>
+  </section>
+
+  <div class="toolbar">
+    <label class="toggle" id="t-star"><input type="checkbox" id="f-star"> <span data-i18n="onlyStarred"></span> <span class="muted" id="star-count"></span></label>
+    <input type="search" id="q" data-i18n-ph="searchPh">
+    <select id="f-cat"></select>
+    <select id="f-folder"></select>
+    <label class="check" id="l-rem"><input type="checkbox" id="f-rem"> <span data-i18n="withReminders"></span></label>
+    <label class="check"><input type="checkbox" id="f-arch"> <span data-i18n="archive"></span></label>
+    <span style="flex:1"></span>
+    <span class="muted" id="sum-status"></span>
+    <button id="btn-sum" data-i18n="describeNew" data-i18n-title="describeNewTitle"></button>
+    <button id="btn-cats" data-i18n="categories"></button>
+    <button id="btn-refresh" data-i18n-title="refreshTitle">↻</button>
+  </div>
+
+  <div class="tablewrap">
+    <table id="table">
+      <thead><tr>
+        <th class="star" data-i18n-title="starTitle">★</th>
+        <th class="sortable" data-sort="name" data-i18n="thSession"></th>
+        <th class="col-cat" data-i18n="thCategory"></th>
+        <th class="sortable" data-sort="folder" data-i18n="thFolder"></th>
+        <th data-i18n="thAbout"></th>
+        <th class="sortable" data-sort="created" data-i18n="thCreated"></th>
+        <th class="sortable" data-sort="updated" data-i18n="thUpdated"></th>
+        <th>ID</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PALETTE = ["#2563eb", "#059669", "#9333ea", "#d97706", "#dc2626", "#0891b2", "#db2777", "#4d7c0f", "#64748b"];
+const LS_KEY = "csd-ui";
+
+// ---------------------------------------------------------------- i18n
+function pluralRu(n, one, few, many) { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many; }
+const T = {
+  ru: {
+    settings: "⚙ Настройки", onlyStarred: "★ Только важные", searchPh: "Поиск: название, описание, промпт, id…",
+    withReminders: "с напоминаниями", archive: "архив", describeNew: "✨ Описать новые",
+    describeNewTitle: "Сгенерировать AI-описания для новых и заметно выросших сессий", categories: "Категории",
+    refreshTitle: "Пересканировать сессии", starTitle: "Важная", thSession: "Сессия", thCategory: "Категория",
+    thFolder: "Папка", thAbout: "О чём", thCreated: "Создана", thUpdated: "Изменена",
+    justNow: "только что", minAgo: n => `${n} мин назад`, hAgo: n => `${n} ч назад`, yesterday: "вчера", dAgo: n => `${n} дн назад`,
+    error: "Ошибка: ", describing: (d, t) => `✨ описываю ${d}/${t}…`,
+    descReady: (n, e) => `Описания готовы: ${n}` + (e ? `, ошибок ${e}` : ""), errorsN: n => `ошибок: ${n}`,
+    allCats: "Все категории", noCat: "Без категории", allFolders: "Все папки",
+    todayTitle: (day, n, o) => `Сегодня, ${day}: вернуться к ${n} ${pluralRu(n, "сессии", "сессиям", "сессиям")}` + (o ? ` (просрочено: ${o})` : ""),
+    overdueOn: d => `просрочено · ${d}`, today: "сегодня", noTask: "без описания задачи",
+    openIn: { vscode: "Открыть в VS Code", terminal: "Открыть в Терминале", copy: "Скопировать команду" },
+    open: "Открыть", done: "Готово", plusDay: "+1 день", plusDayTitle: "Перенести на завтра", reschedule: "Перенести…",
+    count: (n, a, x) => `${n} из ${a} активных` + (x ? ` · в архиве ${x}` : ""),
+    emptyStar: "Нет важных сессий: отметь ☆ в первой колонке", nothing: "Ничего не найдено", newCat: "+ новая…",
+    unstar: "Снять отметку «важная»", star: "Отметить как важную", renameTitle: "Нажми, чтобы переименовать",
+    peerTitle: "Сессия открыта. Это имя для отправки сообщений из других сессий (SendMessage) — нажми, чтобы скопировать. Меняется после перезапуска сессии.",
+    isOpen: "открыта", busy: "работает", idle: "ждёт", renamed: "переименовано", resetName: a => `Вернуть авто-название: ${a}`,
+    openComment: "Открыть комментарий", editDesc: "Нажми, чтобы отредактировать", firstPrompt: "Первый запрос: ",
+    prompts: n => `${n} ${pluralRu(n, "запрос", "запроса", "запросов")}`,
+    aiTagTitle: "Описание сгенерировано AI по всей сессии", draft: "· черновик", draftTitle: "AI-описание ещё не создано, показан первый запрос",
+    collapse: "свернуть", expand: "развернуть", regen: "Пересобрать AI-описание", gen: "Сгенерировать AI-описание",
+    reset: "↺ сбросить", resetDesc: ai => "Убрать ручное описание" + (ai ? " и вернуть AI: " + ai : ""),
+    copyId: id => `Скопировать: ${id}`, remindTitle: "Напомнить вернуться", comment: "Комментарий", addComment: "Добавить комментарий",
+    unarchive: "Вернуть из архива", toArchive: "В архив", deleteTitle: "Удалить сессию безвозвратно",
+    commentPh: "Мысли, идеи, что проверить дальше… Сохраняется автоматически.\nИз сессии: «запиши в комментарий дашборда …»",
+    empty: "пусто", stamp: "+ дата", stampTitle: "Вставить дату и время", me: "я",
+    conflict: "Комментарий изменили из сессии — твоя правка скопирована в буфер, вставь её заново",
+    saveErr: "Ошибка сохранения комментария", saved: t => `сохранено ${t}`, newCatPrompt: "Название новой категории:",
+    opening: "Открываю…", copiedCmd: "Команда скопирована: вставь её в терминал",
+    liveNoDelete: "Сессия сейчас открыта — закрой её и повтори",
+    confirmDelete: (n, cwd) => `Удалить сессию безвозвратно?\n\n«${n}»\n${cwd}\n\nУдалятся файлы переписки Claude, история файлов, а также категория, комментарий и напоминания в дашборде. Возобновить её будет нельзя.`,
+    deleteFail: "Не удалось удалить", deleted: "Сессия удалена", generating: "Генерирую описание…",
+    busyGen: "Уже идёт генерация, попробуй через минуту", peerCopied: n => `Имя сессии скопировано: ${n}`, idCopied: "ID скопирован",
+    movedTomorrow: "Перенесено на завтра", genStarted: "Запустил генерацию описаний", genRunning: "Генерация уже идёт", refreshed: "Обновлено",
+    reminder: "⏰ Напоминание", when: "Когда вернуться", task: "С какой задачей", taskPh: "Например: проверить результаты после выходных",
+    close: "Закрыть", add: "Добавить", doneTitle: "Выполнено",
+    states: { overdue: "просрочено", today: "сегодня", future: "запланировано", done: "готово" },
+    noTaskShort: "без задачи", move: "Перенести", del: "Удалить", pickDate: "Укажи дату", remSet: d => `Напоминание на ${d}`,
+    newCatPh: "Новая категория", delCat: "Удалить категорию", confirmDelCat: n => `Удалить категорию «${n}»? У сессий она снимется.`,
+    sTitle: "Настройки", sLanguage: "Язык интерфейса", sOpenWith: "Кнопка «Открыть»",
+    sOpen: { vscode: "VS Code (расширение Claude Code)", terminal: "Терминал macOS: claude --resume", copy: "Скопировать команду claude --resume" },
+    sFeatures: "Функции",
+    f: {
+      ai_descriptions: "AI-описания сессий (claude -p, около $0.005 за сессию)", reminders: "Напоминания ⏰ и блок «Сегодня»",
+      notifications: "Уведомления о напоминаниях", comments: "Комментарии 💬", categories: "Категории",
+      delete: "Кнопка удаления сессии 🗑", live_status: "Показывать открытые сессии и их имя для SendMessage",
+    },
+    sAi: "AI-описания", sModel: "Модель", sAiLang: "Язык описаний", sAuto: "как интерфейс",
+    sContext: "О вас и ваших задачах (подсказка для AI)", sContextPh: "Например: бэкенд-разработчик, платёжный сервис, Kubernetes",
+    sInterval: "Как часто описывать новые, мин", sReminders: "Напоминания", sNotifyHour: "Уведомлять не раньше, час",
+    sStyle: "Правила для саммари, которые пишет Claude (csd style)", sStylePh: "Например: 5–8 строк, сначала вывод, потом цифры",
+    sServer: "Сервер", sServerInfo: (p, v, d) => `Порт ${p} · версия ${v} · данные: ${d}`,
+    sPortHint: "Порт и автозапуск меняются из терминала: csd config set port 8800 && csd restart",
+    macOnly: " (только macOS)", save: "Сохранить", cancel: "Отмена", settingsSaved: "Настройки сохранены",
+  },
+  en: {
+    settings: "⚙ Settings", onlyStarred: "★ Starred only", searchPh: "Search: name, description, prompt, id…",
+    withReminders: "with reminders", archive: "archived", describeNew: "✨ Describe new",
+    describeNewTitle: "Generate AI descriptions for new and noticeably grown sessions", categories: "Categories",
+    refreshTitle: "Rescan sessions", starTitle: "Starred", thSession: "Session", thCategory: "Category",
+    thFolder: "Folder", thAbout: "About", thCreated: "Created", thUpdated: "Updated",
+    justNow: "just now", minAgo: n => `${n} min ago`, hAgo: n => `${n} h ago`, yesterday: "yesterday", dAgo: n => `${n} d ago`,
+    error: "Error: ", describing: (d, t) => `✨ describing ${d}/${t}…`,
+    descReady: (n, e) => `Descriptions ready: ${n}` + (e ? `, errors ${e}` : ""), errorsN: n => `errors: ${n}`,
+    allCats: "All categories", noCat: "No category", allFolders: "All folders",
+    todayTitle: (day, n, o) => `Today, ${day}: come back to ${n} ${n === 1 ? "session" : "sessions"}` + (o ? ` (overdue: ${o})` : ""),
+    overdueOn: d => `overdue · ${d}`, today: "today", noTask: "no task",
+    openIn: { vscode: "Open in VS Code", terminal: "Open in Terminal", copy: "Copy command" },
+    open: "Open", done: "Done", plusDay: "+1 day", plusDayTitle: "Move to tomorrow", reschedule: "Reschedule…",
+    count: (n, a, x) => `${n} of ${a} active` + (x ? ` · ${x} archived` : ""),
+    emptyStar: "No starred sessions: tick ☆ in the first column", nothing: "Nothing found", newCat: "+ new…",
+    unstar: "Unstar", star: "Star this session", renameTitle: "Click to rename",
+    peerTitle: "The session is open. This is the name other sessions use to message it (SendMessage) — click to copy. It changes after a restart.",
+    isOpen: "open", busy: "working", idle: "waiting", renamed: "renamed", resetName: a => `Back to the auto name: ${a}`,
+    openComment: "Open the comment", editDesc: "Click to edit", firstPrompt: "First prompt: ",
+    prompts: n => `${n} ${n === 1 ? "prompt" : "prompts"}`,
+    aiTagTitle: "Written by AI from the whole session", draft: "· draft", draftTitle: "No AI description yet, showing the first prompt",
+    collapse: "collapse", expand: "expand", regen: "Rebuild the AI description", gen: "Generate an AI description",
+    reset: "↺ reset", resetDesc: ai => "Remove the manual description" + (ai ? " and go back to AI: " + ai : ""),
+    copyId: id => `Copy: ${id}`, remindTitle: "Remind me to come back", comment: "Comment", addComment: "Add a comment",
+    unarchive: "Restore from archive", toArchive: "Archive", deleteTitle: "Delete the session permanently",
+    commentPh: "Thoughts, ideas, what to check next… Saved automatically.\nFrom a session: \"add to the dashboard comment …\"",
+    empty: "empty", stamp: "+ date", stampTitle: "Insert date and time", me: "me",
+    conflict: "The comment was changed from a session — your edit is in the clipboard, paste it again",
+    saveErr: "Could not save the comment", saved: t => `saved ${t}`, newCatPrompt: "New category name:",
+    opening: "Opening…", copiedCmd: "Command copied: paste it into a terminal",
+    liveNoDelete: "The session is open — close it and try again",
+    confirmDelete: (n, cwd) => `Delete this session permanently?\n\n"${n}"\n${cwd}\n\nThis removes Claude's transcript and file history, plus the session's category, comment and reminders in the dashboard. It can't be resumed afterwards.`,
+    deleteFail: "Could not delete", deleted: "Session deleted", generating: "Generating the description…",
+    busyGen: "Generation is already running, try again in a minute", peerCopied: n => `Session name copied: ${n}`, idCopied: "ID copied",
+    movedTomorrow: "Moved to tomorrow", genStarted: "Started generating descriptions", genRunning: "Generation is already running", refreshed: "Refreshed",
+    reminder: "⏰ Reminder", when: "When to come back", task: "What to come back for", taskPh: "For example: check the results after the weekend",
+    close: "Close", add: "Add", doneTitle: "Done",
+    states: { overdue: "overdue", today: "today", future: "scheduled", done: "done" },
+    noTaskShort: "no task", move: "Reschedule", del: "Delete", pickDate: "Pick a date", remSet: d => `Reminder for ${d}`,
+    newCatPh: "New category", delCat: "Delete category", confirmDelCat: n => `Delete the category "${n}"? It will be removed from sessions.`,
+    sTitle: "Settings", sLanguage: "Interface language", sOpenWith: "\"Open\" button",
+    sOpen: { vscode: "VS Code (Claude Code extension)", terminal: "macOS Terminal: claude --resume", copy: "Copy the claude --resume command" },
+    sFeatures: "Features",
+    f: {
+      ai_descriptions: "AI descriptions of sessions (claude -p, about $0.005 per session)", reminders: "Reminders ⏰ and the Today block",
+      notifications: "Notifications for reminders", comments: "Comments 💬", categories: "Categories",
+      delete: "Session delete button 🗑", live_status: "Show open sessions and their SendMessage name",
+    },
+    sAi: "AI descriptions", sModel: "Model", sAiLang: "Description language", sAuto: "same as interface",
+    sContext: "About you and your work (hint for the AI)", sContextPh: "For example: backend developer, payments service, Kubernetes",
+    sInterval: "How often to describe new sessions, min", sReminders: "Reminders", sNotifyHour: "Notify from, hour",
+    sStyle: "Rules for summaries Claude writes (csd style)", sStylePh: "For example: 5–8 lines, conclusion first, then numbers",
+    sServer: "Server", sServerInfo: (p, v, d) => `Port ${p} · version ${v} · data: ${d}`,
+    sPortHint: "Port and autostart are changed from the terminal: csd config set port 8800 && csd restart",
+    macOnly: " (macOS only)", save: "Save", cancel: "Cancel", settingsSaved: "Settings saved",
+  },
+};
+let LANG = "en";
+let L = T.en;
+let LOC = "en-GB";
+function setLang(lang) {
+  LANG = T[lang] ? lang : "en"; L = T[LANG]; LOC = LANG === "ru" ? "ru-RU" : "en-GB";
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = L[el.dataset.i18n]; });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = L[el.dataset.i18nPh]; });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = L[el.dataset.i18nTitle]; });
+  document.querySelectorAll("#lang-seg button").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
+}
+
+// ---------------------------------------------------------------- state
+let data = { sessions: [], categories: [], reminders: [], config: null };
+let cfg = null;
+let F = {};
+let ui = { sort: "updated", dir: -1, cat: "", folder: "", arch: false, rem: false, star: false, q: "" };
+try { Object.assign(ui, JSON.parse(localStorage.getItem(LS_KEY) || "{}")); ui.q = ""; } catch {}
+const saveUi = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(ui)); } catch {} };
+const expanded = new Set();
+const openComments = new Set();
+const commentBase = {};   // comment text as last loaded, to detect concurrent writes from sessions
+let modalOpen = false;
+
+const todayStr = () => new Date().toLocaleDateString("sv");
+const addDays = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toLocaleDateString("sv"); };
+const fmtDate = iso => iso ? new Date(iso).toLocaleString(LOC, { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+const fmtDay = d => new Date(d + "T12:00:00").toLocaleDateString(LOC, { day: "numeric", month: "short", weekday: "short" });
+function rel(iso) {
+  if (!iso) return "—";
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return L.justNow;
+  if (s < 3600) return L.minAgo(Math.floor(s / 60));
+  if (s < 86400) return L.hAgo(Math.floor(s / 3600));
+  const d = Math.floor(s / 86400);
+  if (d === 1) return L.yesterday;
+  if (d < 30) return L.dAgo(d);
+  return new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short" });
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); toast(L.error + (e.error || r.status)); throw new Error(e.error); }
+  return r.json();
+}
+
+const nameOf = s => s.name || s.auto_name;
+const descOf = s => s.description || s.ai_description || s.auto_description;
+const catColor = name => (data.categories.find(c => c.name === name) || {}).color || "#64748b";
+const sessionById = id => data.sessions.find(s => s.id === id);
+function remState(r, today = todayStr()) { return r.done ? "done" : r.date < today ? "overdue" : r.date === today ? "today" : "future"; }
+const openRems = id => F.reminders ? data.reminders.filter(r => r.session_id === id && !r.done).sort((a, b) => a.date.localeCompare(b.date)) : [];
+
+let sumPoll = null;
+async function load() {
+  data = await api("GET", "/api/sessions");
+  applyConfig(data.config);
+  render();
+  renderSummaryStatus(data.summary_status);
+}
+
+function applyConfig(c) {
+  cfg = c; F = c.features;
+  if (c.language !== LANG) setLang(c.language);
+  $("#btn-sum").hidden = !F.ai_descriptions;
+  $("#sum-status").hidden = !F.ai_descriptions;
+  $("#btn-cats").hidden = !F.categories;
+  $("#f-cat").hidden = !F.categories;
+  $("#l-rem").hidden = !F.reminders;
+  $("#table").classList.toggle("no-cat", !F.categories);
+  if (!F.categories) ui.cat = "";
+  if (!F.reminders) ui.rem = false;
+}
+
+function renderSummaryStatus(st) {
+  const el = $("#sum-status");
+  if (st && st.running) {
+    el.textContent = L.describing(st.done, st.total);
+    $("#btn-sum").disabled = true;
+    if (!sumPoll) sumPoll = setInterval(async () => {
+      const s = await api("GET", "/api/summarize");
+      if (!s.running) { clearInterval(sumPoll); sumPoll = null; load(); if (s.total) toast(L.descReady(s.done - s.errors, s.errors)); }
+      else renderSummaryStatus(s);
+    }, 3000);
+  } else {
+    el.textContent = st && st.errors ? L.errorsN(st.errors) : "";
+    el.title = (st && st.last_error) || "";
+    $("#btn-sum").disabled = false;
+  }
+}
+
+function render() {
+  renderFilters(); renderToday(); renderRows();
+}
+
+function renderFilters() {
+  const cats = data.categories.map(c => c.name);
+  $("#f-cat").innerHTML = `<option value="">${L.allCats}</option><option value="__none">${L.noCat}</option>` +
+    cats.map(c => `<option ${ui.cat === c ? "selected" : ""}>${esc(c)}</option>`).join("");
+  if (ui.cat === "__none") $("#f-cat").value = "__none";
+  const folders = [...new Set(data.sessions.map(s => s.folder))].sort((a, b) => a.localeCompare(b));
+  $("#f-folder").innerHTML = `<option value="">${L.allFolders}</option>` + folders.map(f => `<option ${ui.folder === f ? "selected" : ""}>${esc(f)}</option>`).join("");
+  $("#f-arch").checked = ui.arch; $("#f-rem").checked = ui.rem;
+  $("#f-star").checked = ui.star; $("#t-star").classList.toggle("on", ui.star);
+  const nStar = data.sessions.filter(s => s.starred && (ui.arch || !s.archived)).length;
+  $("#star-count").textContent = nStar ? `· ${nStar}` : "";
+  document.querySelectorAll("th.sortable").forEach(th => {
+    th.textContent = L[th.dataset.i18n] + (th.dataset.sort === ui.sort ? (ui.dir < 0 ? " ↓" : " ↑") : "");
+  });
+}
+
+function renderToday() {
+  const today = todayStr();
+  const due = F.reminders ? data.reminders.filter(r => !r.done && r.date <= today && sessionById(r.session_id))
+    .sort((a, b) => a.date.localeCompare(b.date)) : [];
+  $("#today").hidden = !due.length;
+  document.title = due.length ? `(${due.length}) Claude Sessions` : "Claude Sessions";
+  if (!due.length) return;
+  const overdue = due.filter(r => r.date < today).length;
+  $("#today-title").textContent = L.todayTitle(fmtDay(today), due.length, overdue);
+  $("#today-cards").innerHTML = due.map(r => {
+    const s = sessionById(r.session_id);
+    const st = remState(r, today);
+    return `<div class="card ${st}">
+      <div class="row"><span class="title">${esc(nameOf(s))}</span><span class="spacer"></span>
+        <span class="badge ${st}">${st === "overdue" ? L.overdueOn(fmtDay(r.date)) : L.today}</span></div>
+      <div class="task">${r.task ? esc(r.task) : `<span class="muted">${L.noTask}</span>`}</div>
+      <div class="row sub">${esc(s.folder)}${s.category && F.categories ? " · " + esc(s.category) : ""}</div>
+      <div class="row">
+        <button class="primary" data-act="open" data-id="${s.id}">${L.openIn[cfg.open_with] || L.open}</button>
+        <button data-act="rem-done" data-rid="${r.id}">${L.done}</button>
+        <button data-act="rem-snooze" data-rid="${r.id}" title="${L.plusDayTitle}">${L.plusDay}</button>
+        <button data-act="remind" data-id="${s.id}">${L.reschedule}</button>
+      </div></div>`;
+  }).join("");
+}
+
+function filtered() {
+  const q = ui.q.trim().toLowerCase();
+  let list = data.sessions.filter(s => {
+    if (!ui.arch && s.archived) return false;
+    if (ui.star && !s.starred) return false;
+    if (ui.cat === "__none" ? s.category : ui.cat && s.category !== ui.cat) return false;
+    if (ui.folder && s.folder !== ui.folder) return false;
+    if (ui.rem && !openRems(s.id).length) return false;
+    if (q) {
+      const hay = [nameOf(s), descOf(s), s.ai_description, F.comments ? s.comment : "", s.first_prompt, s.last_prompt, s.id, s.cwd, s.category].join(" ").toLowerCase();
+      if (!q.split(/\s+/).every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const key = { name: s => nameOf(s).toLowerCase(), folder: s => s.folder.toLowerCase(), created: s => s.created || "", updated: s => s.updated || "" }[ui.sort];
+  list.sort((a, b) => key(a) < key(b) ? -ui.dir : key(a) > key(b) ? ui.dir : 0);
+  return list;
+}
+
+function renderRows() {
+  const list = filtered();
+  const active = data.sessions.filter(s => !s.archived).length;
+  $("#count").textContent = L.count(list.length, active, data.sessions.length - active);
+  if (!list.length) { $("#rows").innerHTML = `<tr><td colspan="9" class="empty">${ui.star ? L.emptyStar : L.nothing}</td></tr>`; return; }
+  const today = todayStr();
+  $("#rows").innerHTML = list.map(s => {
+    const rems = openRems(s.id);
+    const states = rems.map(r => remState(r, today));
+    const hl = states.includes("overdue") ? "hl-overdue" : states.includes("today") ? "hl-today" : "";
+    const badges = rems.map((r, i) => `<span class="badge ${states[i]}" title="${esc(r.task)}">⏰ ${states[i] === "today" ? L.today : fmtDay(r.date)}</span>`).join("");
+    const cat = s.category;
+    const catOpts = `<option value="">—</option>` + data.categories.map(c => `<option ${c.name === cat ? "selected" : ""}>${esc(c.name)}</option>`).join("") + `<option value="__new">${L.newCat}</option>`;
+    const descSrc = s.description ? "manual" : s.ai_description ? "ai" : "auto";
+    const showComments = F.comments && openComments.has(s.id);
+    return `<tr class="${hl} ${s.archived ? "archived" : ""} ${s.starred ? "starred" : ""}" data-id="${s.id}">
+      <td class="star"><input type="checkbox" class="star-box" data-act="star" ${s.starred ? "checked" : ""} title="${s.starred ? L.unstar : L.star}"></td>
+      <td class="name">
+        <div class="name-text" data-act="edit-name" title="${L.renameTitle}">${esc(nameOf(s))}</div>
+        ${s.live ? `<div class="peer" data-act="copy-peer" data-peer="${esc(s.peer_name)}" title="${L.peerTitle}">
+          <span class="dot ${s.peer_status === "busy" ? "busy" : ""}">●</span> ${esc(s.peer_name || L.isOpen)}${s.peer_status ? ` <span class="muted">· ${s.peer_status === "busy" ? L.busy : L.idle}</span>` : ""}</div>` : ""}
+        ${s.name ? `<span class="edited">${L.renamed}</span><button class="link" data-act="reset-name" title="${esc(L.resetName(s.auto_name))}">↺</button>` : ""}
+        <div>${badges}</div>
+        ${F.comments && s.comment && !openComments.has(s.id) ? `<div class="comment-peek" data-act="comment" title="${L.openComment}">💬 ${esc(s.comment.replace(/^\[[^\]]*\]\s*/gm, "").slice(0, 120))}</div>` : ""}
+      </td>
+      <td class="col-cat"><select class="cat ${cat ? "set" : ""}" data-act="cat" style="${cat ? `background:${catColor(cat)}` : ""}">${catOpts}</select></td>
+      <td class="nowrap"><div class="folder" title="${esc(s.cwd)}">${esc(s.folder)}</div>${s.git_branch && s.git_branch !== "HEAD" ? `<div class="sub" title="git branch">⎇ ${esc(s.git_branch)}</div>` : ""}</td>
+      <td class="desc">
+        <div class="desc-text ${expanded.has(s.id) ? "expanded" : ""}" data-act="edit-desc" title="${L.editDesc}${descSrc !== "auto" ? "\n\n" + L.firstPrompt + esc((s.first_prompt || "").slice(0, 300)) : ""}">${esc(descOf(s))}</div>
+        <div class="sub">${L.prompts(s.user_messages)}
+          ${descSrc === "ai" ? `<span class="ai-tag" title="${L.aiTagTitle}">✨ AI</span>` : descSrc === "auto" ? `<span title="${L.draftTitle}">${L.draft}</span>` : ""}
+          ${descSrc !== "manual" ? `<button class="link" data-act="expand-desc">${expanded.has(s.id) ? L.collapse : L.expand}</button>` : ""}
+          ${descSrc !== "manual" && F.ai_descriptions ? `<button class="link" data-act="regen-desc" title="${s.ai_description ? L.regen : L.gen}">↻ AI</button>` : ""}
+          ${s.description ? `<button class="link" data-act="reset-desc" title="${esc(L.resetDesc(s.ai_description))}">${L.reset}</button>` : ""}</div>
+      </td>
+      <td class="nowrap" title="${esc(s.created)}">${fmtDate(s.created)}</td>
+      <td class="nowrap" title="${fmtDate(s.updated)}">${rel(s.updated)}<div class="sub">${fmtDate(s.updated)}</div></td>
+      <td><span class="id" data-act="copy-id" title="${L.copyId(s.id)}">${s.id.slice(0, 8)}</span></td>
+      <td><div class="actions">
+        <button class="primary" data-act="open" title="${L.openIn[cfg.open_with] || ""}">${L.open}</button>
+        ${F.reminders ? `<button class="icon" data-act="remind" title="${L.remindTitle}">⏰</button>` : ""}
+        ${F.comments ? `<button class="icon ${s.comment ? "has-comment" : ""}" data-act="comment" title="${s.comment ? L.comment : L.addComment}">💬</button>` : ""}
+        <button class="icon" data-act="archive" title="${s.archived ? L.unarchive : L.toArchive}">${s.archived ? "↩" : "🗄"}</button>
+        ${F.delete ? `<button class="icon danger" data-act="delete" title="${L.deleteTitle}">🗑</button>` : ""}
+      </div></td>
+    </tr>${showComments ? commentRow(s) : ""}`;
+  }).join("");
+}
+
+function commentRow(s) {
+  commentBase[s.id] = s.comment;
+  return `<tr class="comment-row" data-cid="${s.id}"><td colspan="9"><div class="comment-wrap">
+    <textarea class="comment-box" data-cid="${s.id}" placeholder="${esc(L.commentPh)}">${esc(s.comment)}</textarea>
+    <div class="comment-meta"><span data-status="${s.id}">${s.comment ? "" : L.empty}</span><span style="flex:1"></span>
+      <button class="link" data-act="comment-stamp" data-id="${s.id}" title="${L.stampTitle}">${L.stamp}</button>
+      <button class="link" data-act="comment" data-id="${s.id}">${L.collapse}</button></div>
+  </div></td></tr>`;
+}
+
+const commentTimers = {};
+async function saveComment(id, ta) {
+  clearTimeout(commentTimers[id]);
+  const value = ta.value;
+  if (value.trimEnd() === (commentBase[id] || "").trimEnd()) return;
+  const st = document.querySelector(`[data-status="${id}"]`);
+  const r = await fetch("/api/sessions/" + id, { method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ comment: value, comment_base: commentBase[id] || "" }) });
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 409) {
+    toast(L.conflict);
+    navigator.clipboard.writeText(value).catch(() => {});
+    commentBase[id] = body.comment; sessionById(id).comment = body.comment;
+    ta.value = body.comment;   // set before any re-render so a focusout save can't overwrite the session's entry
+    renderRows();
+    return;
+  }
+  if (!r.ok) return toast(L.saveErr);
+  commentBase[id] = body.comment; sessionById(id).comment = body.comment;
+  if (body.comment !== value.trimEnd() && document.activeElement !== ta) ta.value = body.comment;
+  if (st) st.textContent = L.saved(new Date().toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }));
+}
+document.addEventListener("input", e => {
+  const ta = e.target.closest(".comment-box"); if (!ta) return;
+  const id = ta.dataset.cid;
+  const st = document.querySelector(`[data-status="${id}"]`); if (st) st.textContent = "…";
+  clearTimeout(commentTimers[id]);
+  commentTimers[id] = setTimeout(() => saveComment(id, ta), 1000);
+});
+document.addEventListener("focusout", e => {
+  const ta = e.target.closest?.(".comment-box"); if (ta) saveComment(ta.dataset.cid, ta);
+});
+
+async function patchSession(id, fields) {
+  await api("PATCH", "/api/sessions/" + id, fields);
+  Object.assign(sessionById(id), fields);
+  render();
+}
+
+function inlineEdit(el, id, field) {
+  const s = sessionById(id);
+  const multi = field === "description";
+  const input = document.createElement(multi ? "textarea" : "input");
+  input.className = "inline-input"; if (!multi) input.type = "text"; else input.rows = 4;
+  input.value = field === "name" ? nameOf(s) : descOf(s);
+  el.replaceWith(input); input.focus(); input.select();
+  let finished = false;
+  const finish = save => {
+    if (finished) return; finished = true;
+    const v = input.value.trim();
+    const auto = field === "name" ? s.auto_name : s.auto_description;
+    if (save && v !== (s[field] || auto)) patchSession(id, { [field]: v === auto ? "" : v });
+    else render();
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") finish(false);
+    if (e.key === "Enter" && (!multi || e.metaKey || e.ctrlKey)) { e.preventDefault(); finish(true); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+async function newCategory() {
+  const name = (prompt(L.newCatPrompt) || "").trim();
+  if (!name) return null;
+  const color = PALETTE[data.categories.length % PALETTE.length];
+  await api("POST", "/api/categories", { name, color });
+  data.categories.push({ name, color });
+  return name;
+}
+
+async function openSession(id) {
+  const r = await api("POST", "/api/open/" + id);
+  if (r.mode === "copy") { await navigator.clipboard.writeText(r.command); toast(L.copiedCmd); }
+  else toast(L.opening);
+}
+
+// ---------------------------------------------------------------- events
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-act]");
+  if (!t || t.tagName === "SELECT") return;
+  const tr = t.closest("tr[data-id]") || t.closest("tr[data-cid]");
+  const id = t.dataset.id || tr?.dataset.id;
+  const act = t.dataset.act;
+  if (act === "open") await openSession(id);
+  else if (act === "edit-name") inlineEdit(t, id, "name");
+  else if (act === "edit-desc") inlineEdit(t, id, "description");
+  else if (act === "reset-name") patchSession(id, { name: "" });
+  else if (act === "reset-desc") patchSession(id, { description: "" });
+  else if (act === "comment") {
+    const ta = document.querySelector(`.comment-box[data-cid="${id}"]`);
+    if (ta) await saveComment(id, ta);
+    if (openComments.has(id)) openComments.delete(id); else openComments.add(id);
+    renderRows();
+    if (openComments.has(id)) { const box = document.querySelector(`.comment-box[data-cid="${id}"]`); box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }
+  else if (act === "comment-stamp") {
+    const ta = document.querySelector(`.comment-box[data-cid="${id}"]`);
+    const stamp = `[${new Date().toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "")} · ${L.me}]\n`;
+    ta.value = (ta.value.trimEnd() ? ta.value.trimEnd() + "\n\n" : "") + stamp;
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  else if (act === "delete") {
+    const s = sessionById(id);
+    if (s.live) return toast(L.liveNoDelete);
+    if (!confirm(L.confirmDelete(nameOf(s), s.cwd))) return;
+    const r = await fetch("/api/sessions/" + id, { method: "DELETE" });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(body.error || L.deleteFail);
+    data.sessions = data.sessions.filter(x => x.id !== id);
+    data.reminders = data.reminders.filter(x => x.session_id !== id);
+    render(); toast(L.deleted);
+  }
+  else if (act === "regen-desc") {
+    const r = await api("POST", "/api/summarize/" + id);
+    if (r.started) { toast(L.generating); load(); } else toast(L.busyGen);
+  }
+  else if (act === "expand-desc") { expanded.has(id) ? expanded.delete(id) : expanded.add(id); renderRows(); }
+  else if (act === "archive") patchSession(id, { archived: !sessionById(id).archived });
+  else if (act === "copy-peer") { if (t.dataset.peer) { await navigator.clipboard.writeText(t.dataset.peer); toast(L.peerCopied(t.dataset.peer)); } }
+  else if (act === "copy-id") { await navigator.clipboard.writeText(id); toast(L.idCopied); }
+  else if (act === "remind") reminderModal(id);
+  else if (act === "rem-done") { await api("PATCH", "/api/reminders/" + t.dataset.rid, { done: true }); load(); }
+  else if (act === "rem-snooze") { await api("PATCH", "/api/reminders/" + t.dataset.rid, { date: addDays(todayStr(), 1) }); toast(L.movedTomorrow); load(); }
+});
+
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.dataset.act === "star") return patchSession(t.closest("tr").dataset.id, { starred: t.checked });
+  if (t.dataset.act !== "cat") return;
+  const id = t.closest("tr").dataset.id;
+  let v = t.value;
+  if (v === "__new") { v = await newCategory(); if (v === null) return render(); }
+  patchSession(id, { category: v });
+});
+
+$("#q").addEventListener("input", e => { ui.q = e.target.value; renderRows(); });
+$("#f-cat").addEventListener("change", e => { ui.cat = e.target.value; saveUi(); renderRows(); });
+$("#f-folder").addEventListener("change", e => { ui.folder = e.target.value; saveUi(); renderRows(); });
+$("#f-arch").addEventListener("change", e => { ui.arch = e.target.checked; saveUi(); renderRows(); });
+$("#f-rem").addEventListener("change", e => { ui.rem = e.target.checked; saveUi(); renderRows(); });
+$("#f-star").addEventListener("change", e => { ui.star = e.target.checked; saveUi(); render(); });
+$("#btn-sum").addEventListener("click", async () => {
+  const r = await api("POST", "/api/summarize");
+  toast(r.started ? L.genStarted : L.genRunning); load();
+});
+$("#btn-refresh").addEventListener("click", () => load().then(() => toast(L.refreshed)));
+$("#btn-cats").addEventListener("click", categoriesModal);
+$("#btn-settings").addEventListener("click", settingsModal);
+document.querySelectorAll("#lang-seg button").forEach(b => b.addEventListener("click", async () => {
+  if (b.dataset.lang === LANG) return;
+  await api("PATCH", "/api/config", { set: { language: b.dataset.lang } });
+  load();
+}));
+document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.sort;
+  if (ui.sort === k) ui.dir *= -1; else { ui.sort = k; ui.dir = k === "name" || k === "folder" ? 1 : -1; }
+  saveUi(); render();
+}));
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") { e.preventDefault(); $("#q").focus(); }
+});
+
+// ---------------------------------------------------------------- modals
+function modal(html, onMount, cls = "") {
+  modalOpen = true;
+  const bd = document.createElement("div"); bd.className = "backdrop";
+  bd.innerHTML = `<div class="modal ${cls}">${html}</div>`;
+  const close = () => { bd.remove(); modalOpen = false; load(); };
+  bd.addEventListener("mousedown", e => { if (e.target === bd) close(); });
+  bd.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  document.body.appendChild(bd);
+  onMount(bd, close);
+}
+
+function reminderModal(id) {
+  const s = sessionById(id);
+  const draw = (bd, close) => {
+    const all = data.reminders.filter(r => r.session_id === id).sort((a, b) => a.date.localeCompare(b.date));
+    bd.querySelector(".modal").innerHTML = `
+      <h2>${L.reminder}</h2>
+      <div class="muted" style="margin-bottom:12px">${esc(nameOf(s))} · ${esc(s.folder)}</div>
+      <div class="field"><label>${L.when}</label><input type="date" id="r-date" value="${addDays(todayStr(), 1)}" min="${todayStr()}"></div>
+      <div class="field"><label>${L.task}</label><textarea id="r-task" rows="3" placeholder="${esc(L.taskPh)}"></textarea></div>
+      <div class="buttons"><button id="r-close">${L.close}</button><button class="primary" id="r-save">${L.add}</button></div>
+      ${all.length ? `<ul>${all.map(r => `<li>
+        <input type="checkbox" data-rid="${r.id}" class="r-done" ${r.done ? "checked" : ""} title="${L.doneTitle}">
+        <div class="grow ${r.done ? "done-text" : ""}"><b>${fmtDay(r.date)}</b> <span class="badge ${remState(r)}">${L.states[remState(r)]}</span><div>${esc(r.task) || `<span class="muted">${L.noTaskShort}</span>`}</div></div>
+        <input type="date" class="r-move" data-rid="${r.id}" value="${r.date}" title="${L.move}">
+        <button class="icon r-del" data-rid="${r.id}" title="${L.del}">✕</button></li>`).join("")}</ul>` : ""}`;
+    bd.querySelector("#r-task").focus();
+    bd.querySelector("#r-close").onclick = close;
+    bd.querySelector("#r-save").onclick = async () => {
+      const date = bd.querySelector("#r-date").value;
+      if (!date) return toast(L.pickDate);
+      const r = await api("POST", "/api/reminders", { session_id: id, date, task: bd.querySelector("#r-task").value });
+      data.reminders.push(r); toast(L.remSet(fmtDay(date))); draw(bd, close);
+    };
+    bd.querySelector("#r-task").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) bd.querySelector("#r-save").click(); });
+    bd.querySelectorAll(".r-done").forEach(cb => cb.onchange = async () => {
+      const r = await api("PATCH", "/api/reminders/" + cb.dataset.rid, { done: cb.checked });
+      Object.assign(data.reminders.find(x => x.id === r.id), r); draw(bd, close);
+    });
+    bd.querySelectorAll(".r-move").forEach(inp => inp.onchange = async () => {
+      if (!inp.value) return;
+      const r = await api("PATCH", "/api/reminders/" + inp.dataset.rid, { date: inp.value, done: false });
+      Object.assign(data.reminders.find(x => x.id === r.id), r); draw(bd, close);
+    });
+    bd.querySelectorAll(".r-del").forEach(b => b.onclick = async () => {
+      await api("DELETE", "/api/reminders/" + b.dataset.rid);
+      data.reminders = data.reminders.filter(x => x.id !== b.dataset.rid); draw(bd, close);
+    });
+  };
+  modal("", draw);
+}
+
+function categoriesModal() {
+  const draw = (bd, close) => {
+    const counts = {};
+    data.sessions.forEach(s => { if (s.category) counts[s.category] = (counts[s.category] || 0) + 1; });
+    bd.querySelector(".modal").innerHTML = `
+      <h2>${L.categories}</h2>
+      <div class="toolbar"><input type="text" id="c-name" placeholder="${L.newCatPh}" style="flex:1">
+        <input type="color" id="c-color" value="${PALETTE[data.categories.length % PALETTE.length]}">
+        <button class="primary" id="c-add">${L.add}</button></div>
+      <ul>${data.categories.map(c => `<li>
+        <input type="color" class="c-col" data-name="${esc(c.name)}" value="${c.color}">
+        <div class="grow">${esc(c.name)} <span class="muted">· ${counts[c.name] || 0}</span></div>
+        <button class="icon c-del" data-name="${esc(c.name)}" title="${L.delCat}">✕</button></li>`).join("")}</ul>
+      <div class="buttons"><button id="c-close">${L.done}</button></div>`;
+    bd.querySelector("#c-close").onclick = close;
+    const add = async () => {
+      const name = bd.querySelector("#c-name").value.trim();
+      if (!name) return;
+      const color = bd.querySelector("#c-color").value;
+      await api("POST", "/api/categories", { name, color });
+      data.categories.push({ name, color }); draw(bd, close);
+    };
+    bd.querySelector("#c-add").onclick = add;
+    bd.querySelector("#c-name").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+    bd.querySelectorAll(".c-col").forEach(inp => inp.onchange = async () => {
+      await api("POST", "/api/categories", { name: inp.dataset.name, color: inp.value });
+      data.categories.find(c => c.name === inp.dataset.name).color = inp.value;
+    });
+    bd.querySelectorAll(".c-del").forEach(b => b.onclick = async () => {
+      if (!confirm(L.confirmDelCat(b.dataset.name))) return;
+      await api("DELETE", "/api/categories/" + encodeURIComponent(b.dataset.name));
+      data.categories = data.categories.filter(c => c.name !== b.dataset.name); draw(bd, close);
+    });
+  };
+  modal("", draw);
+}
+
+function settingsModal() {
+  const c = cfg, mac = c._meta.platform === "darwin";
+  const opt = (value, label, cur) => `<option value="${value}" ${value === cur ? "selected" : ""}>${esc(label)}</option>`;
+  const macOnly = new Set(["notifications"]);
+  const html = `
+    <h2>${L.sTitle}</h2>
+    <fieldset><div class="grid2">
+      <div class="field"><label>${L.sLanguage}</label><select id="s-language">${opt("ru", "Русский", c.language)}${opt("en", "English", c.language)}</select></div>
+      <div class="field"><label>${L.sOpenWith}</label><select id="s-open">${["vscode", "terminal", "copy"].map(v => opt(v, L.sOpen[v] + (v === "terminal" && !mac ? L.macOnly : ""), c.open_with)).join("")}</select></div>
+    </div></fieldset>
+    <fieldset><legend>${L.sFeatures}</legend>
+      ${Object.keys(L.f).map(k => `<label class="check"><input type="checkbox" data-feature="${k}" ${c.features[k] ? "checked" : ""}> ${esc(L.f[k])}${macOnly.has(k) && !mac ? L.macOnly : ""}</label>`).join("")}
+    </fieldset>
+    <fieldset id="s-ai-box"><legend>${L.sAi}</legend>
+      <div class="grid2">
+        <div class="field"><label>${L.sModel}</label><input type="text" id="s-model" value="${esc(c.ai.model)}"></div>
+        <div class="field"><label>${L.sAiLang}</label><select id="s-ailang">${opt("auto", L.sAuto, c.ai.language)}${opt("ru", "Русский", c.ai.language)}${opt("en", "English", c.ai.language)}</select></div>
+      </div>
+      <div class="field"><label>${L.sContext}</label><textarea id="s-context" rows="2" placeholder="${esc(L.sContextPh)}">${esc(c.ai.context)}</textarea></div>
+      <div class="field"><label>${L.sInterval}</label><input type="number" id="s-interval" min="1" max="1440" value="${c.ai.interval_minutes}" style="width:100px"></div>
+    </fieldset>
+    <fieldset id="s-rem-box"><legend>${L.sReminders}</legend>
+      <div class="field"><label>${L.sNotifyHour}</label><input type="number" id="s-hour" min="0" max="23" value="${c.reminders.notify_hour}" style="width:100px"></div>
+    </fieldset>
+    <fieldset><legend>Claude</legend>
+      <div class="field"><label>${L.sStyle}</label><textarea id="s-style" rows="3" placeholder="${esc(L.sStylePh)}">${esc(c.summary_style)}</textarea></div>
+    </fieldset>
+    <fieldset><legend>${L.sServer}</legend>
+      <div class="hint">${esc(L.sServerInfo(c._meta.port_running, c._meta.version, c._meta.data_dir))}</div>
+      <div class="hint">${esc(L.sPortHint)}</div>
+    </fieldset>
+    <div class="buttons"><button id="s-cancel">${L.cancel}</button><button class="primary" id="s-save">${L.save}</button></div>`;
+  modal(html, (bd, close) => {
+    const sync = () => {
+      bd.querySelector("#s-ai-box").hidden = !bd.querySelector('[data-feature="ai_descriptions"]').checked;
+      bd.querySelector("#s-rem-box").hidden = !bd.querySelector('[data-feature="reminders"]').checked;
+    };
+    bd.querySelectorAll("[data-feature]").forEach(cb => cb.addEventListener("change", sync)); sync();
+    bd.querySelector("#s-cancel").onclick = close;
+    bd.querySelector("#s-save").onclick = async () => {
+      const set = {
+        language: bd.querySelector("#s-language").value, open_with: bd.querySelector("#s-open").value,
+        "ai.model": bd.querySelector("#s-model").value, "ai.language": bd.querySelector("#s-ailang").value,
+        "ai.context": bd.querySelector("#s-context").value, "ai.interval_minutes": bd.querySelector("#s-interval").value,
+        "reminders.notify_hour": bd.querySelector("#s-hour").value, summary_style: bd.querySelector("#s-style").value,
+      };
+      bd.querySelectorAll("[data-feature]").forEach(cb => { set["features." + cb.dataset.feature] = cb.checked; });
+      await api("PATCH", "/api/config", { set });
+      close(); toast(T[set.language].settingsSaved);
+    };
+  }, "wide");
+}
+
+// ---------------------------------------------------------------- boot
+setLang((navigator.language || "").startsWith("ru") ? "ru" : "en");
+const params = new URLSearchParams(location.search);
+if (params.get("comment")) openComments.add(params.get("comment"));
+load().then(() => { if (params.has("settings")) settingsModal(); });
+setInterval(() => {
+  const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) && document.activeElement.id !== "q";
+  if (!modalOpen && !editing && !document.hidden) load();
+}, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !modalOpen) load(); });
+</script>
+</body>
+</html>

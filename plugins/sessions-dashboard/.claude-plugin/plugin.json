@@ -1,0 +1,10 @@
+{
+  "name": "sessions-dashboard",
+  "version": "1.0.1",
+  "description": "Local dashboard for your Claude Code sessions: names, AI one-line descriptions, categories, comments, reminders, starring, search, open/resume, delete. Russian or English UI; every extra feature can be turned off. Plus the `csd` CLI and a skill so Claude can write to the dashboard from any session.",
+  "author": { "name": "Alexander Ivanov" },
+  "homepage": "https://github.com/AlexIvanov0704/claude-sessions-dashboard",
+  "repository": "https://github.com/AlexIvanov0704/claude-sessions-dashboard",
+  "license": "MIT",
+  "keywords": ["sessions", "dashboard", "productivity", "reminders"]
+}
